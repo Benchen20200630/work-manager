@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>个人工作管理系统</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<!-- PDF 导出使用浏览器原生打印功能，无需额外库 -->
+<script src="https://cdn.jsdelivr.net/gh/gitbrent/PptxGenJS@3.12.0/dist/pptxgen.bundle.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f0f2f5; color: #333; min-height: 100vh; }
+
+/* 头部 */
+.header { background: linear-gradient(135deg, #1a73e8, #0d47a1); color: #fff; padding: 20px 32px; display: flex; align-items: center; justify-content: space-between; }
+.header h1 { font-size: 22px; font-weight: 600; }
+.header .date-info { font-size: 14px; opacity: 0.9; }
+
+/* 导航标签 */
+.nav { background: #fff; border-bottom: 1px solid #e0e0e0; padding: 0 32px; display: flex; gap: 0; }
+.nav button { padding: 14px 24px; border: none; background: none; font-size: 15px; color: #666; cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.2s; font-family: inherit; }
+.nav button:hover { color: #1a73e8; background: #f8f9ff; }
+.nav button.active { color: #1a73e8; border-bottom-color: #1a73e8; font-weight: 600; }
+
+/* 主容器 */
+.main { max-width: 1200px; margin: 24px auto; padding: 0 24px; }
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* 通用卡片样式 */
+.card { background: #fff; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.card h2 { font-size: 18px; margin-bottom: 16px; color: #1a73e8; display: flex; align-items: center; gap: 8px; }
+.card h3 { font-size: 15px; margin-bottom: 10px; color: #555; }
+
+/* 表单样式 */
+.form-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.form-group { display: flex; flex-direction: column; min-width: 140px; flex: 1; }
+.form-group label { font-size: 13px; color: #666; margin-bottom: 4px; font-weight: 500; }
+.form-group input, .form-group select, .form-group textarea {
+  padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px;
+  font-family: inherit; transition: border-color 0.2s; outline: none;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,0.1); }
+.form-group textarea { resize: vertical; min-height: 60px; }
+
+.btn { padding: 8px 20px; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; font-family: inherit; font-weight: 500; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+.btn-primary { background: #1a73e8; color: #fff; }
+.btn-primary:hover { background: #1557b0; }
+.btn-danger { background: #e53935; color: #fff; }
+.btn-danger:hover { background: #c62828; }
+.btn-outline { background: #fff; color: #1a73e8; border: 1px solid #1a73e8; }
+.btn-outline:hover { background: #e8f0fe; }
+.btn-success { background: #0d904f; color: #fff; }
+.btn-success:hover { background: #0a6e3b; }
+.btn-sm { padding: 4px 12px; font-size: 12px; }
+.btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+
+/* 表格/列表样式 */
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; padding: 10px 12px; background: #f8f9fa; font-size: 13px; color: #666; font-weight: 600; border-bottom: 2px solid #e0e0e0; }
+td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+tr:hover td { background: #f8f9ff; }
+
+/* 标签/徽章 */
+.badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+.badge-dev { background: #e3f2fd; color: #1565c0; }
+.badge-meeting { background: #fce4ec; color: #c62828; }
+.badge-doc { background: #e8f5e9; color: #2e7d32; }
+.badge-other { background: #fff3e0; color: #e65100; }
+.priority-high { background: #ffebee; color: #c62828; }
+.priority-mid { background: #fff8e1; color: #f57f17; }
+.priority-low { background: #e8f5e9; color: #2e7d32; }
+
+.status-done { text-decoration: line-through; color: #999; }
+.clickable { cursor: pointer; }
+.clickable:hover { opacity: 0.7; }
+
+/* 报告预览区 */
+.report-preview { background: #fafafa; border: 1px solid #e0e0e0; border-radius: 8px; padding: 24px; white-space: pre-wrap; font-family: "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.8; min-height: 200px; max-height: 500px; overflow-y: auto; }
+.report-preview h3 { color: #1a73e8; margin: 12px 0 8px; }
+
+/* 筛选区域 */
+.filter-bar { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
+
+/* 空状态 */
+.empty-state { text-align: center; padding: 40px; color: #999; font-size: 14px; }
+
+/* Toast 提示 */
+.toast { position: fixed; top: 20px; right: 20px; background: #333; color: #fff; padding: 12px 24px; border-radius: 8px; z-index: 999; opacity: 0; transition: opacity 0.3s; font-size: 14px; }
+.toast.show { opacity: 1; }
+
+/* 数据管理页卡片网格 */
+.card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+
+/* 复选框 */
+input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; accent-color: #1a73e8; }
+
+/* 响应式 */
+@media (max-width: 768px) {
+  .header { padding: 16px; }
+  .nav { padding: 0 8px; overflow-x: auto; }
+  .nav button { padding: 12px 14px; font-size: 13px; white-space: nowrap; }
+  .main { padding: 0 12px; margin: 16px auto; }
+  .card { padding: 16px; }
+  .form-row { flex-direction: column; }
+}
+
+/* 打印样式 */
+@media print {
+  body { background: #fff; }
+  .header, .nav, .btn-group, .filter-bar, .no-print { display: none !important; }
+  .main { max-width: 100%; margin: 0; padding: 0; }
+  .card { box-shadow: none; border: none; padding: 12px 0; margin-bottom: 8px; }
+  .card h2 { font-size: 16px; margin-bottom: 8px; }
+  .report-preview { border: none; padding: 0; background: #fff; max-height: none; overflow: visible; font-size: 13px; line-height: 1.6; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>个人工作管理</h1>
+  <span class="date-info" id="headerDate"></span>
+</div>
+
+<div class="nav">
+  <button class="active" data-tab="work">工作录入</button>
+  <button data-tab="todo">待办清单</button>
+  <button data-tab="meeting">日程会议</button>
+  <button data-tab="report">周报月报</button>
+  <button data-tab="data">数据管理</button>
+</div>
+
+<div class="main">
+
+  <!-- 工作录入面板 -->
+  <div class="panel active" id="panel-work">
+    <div class="card">
+      <h2>添加工作记录</h2>
+      <div class="form-row">
+        <div class="form-group"><label>日期</label><input type="date" id="workDate"></div>
+        <div class="form-group"><label>标题</label><input type="text" id="workTitle" placeholder="工作内容标题"></div>
+        <div class="form-group"><label>分类</label><select id="workCategory"><option value="开发">开发</option><option value="会议">会议</option><option value="文档">文档</option><option value="其他">其他</option></select></div>
+        <div class="form-group"><label>耗时(小时)</label><input type="number" id="workDuration" placeholder="0" min="0" step="0.5"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="flex:3"><label>详细描述</label><input type="text" id="workDesc" placeholder="具体工作内容描述（可选）"></div>
+      </div>
+      <input type="hidden" id="workEditId">
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="saveWork()">保存</button>
+        <button class="btn btn-outline" onclick="cancelWorkEdit()" id="workCancelBtn" style="display:none">取消编辑</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>工作记录列表 <span style="font-weight:400;font-size:14px;color:#999" id="workCount"></span></h2>
+      <div class="filter-bar">
+        <div class="form-group"><label>开始日期</label><input type="date" id="workFilterStart" onchange="renderWorkList()"></div>
+        <div class="form-group"><label>结束日期</label><input type="date" id="workFilterEnd" onchange="renderWorkList()"></div>
+        <div class="form-group"><label>分类</label><select id="workFilterCat" onchange="renderWorkList()"><option value="">全部</option><option value="开发">开发</option><option value="会议">会议</option><option value="文档">文档</option><option value="其他">其他</option></select></div>
+        <button class="btn btn-outline btn-sm" onclick="clearWorkFilter()">清除筛选</button>
+        <button class="btn btn-success btn-sm" onclick="exportWorkExcel()">导出Excel</button>
+      </div>
+      <div id="workList"><div class="empty-state">暂无工作记录，请先添加</div></div>
+    </div>
+  </div>
+
+  <!-- 待办清单面板 -->
+  <div class="panel" id="panel-todo">
+    <div class="card">
+      <h2>添加待办</h2>
+      <div class="form-row">
+        <div class="form-group" style="flex:2"><label>标题</label><input type="text" id="todoTitle" placeholder="待办事项"></div>
+        <div class="form-group"><label>优先级</label><select id="todoPriority"><option value="中">中</option><option value="高">高</option><option value="低">低</option></select></div>
+        <div class="form-group"><label>截止日期</label><input type="date" id="todoDueDate"></div>
+      </div>
+      <input type="hidden" id="todoEditId">
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="saveTodo()">添加</button>
+        <button class="btn btn-outline" onclick="cancelTodoEdit()" id="todoCancelBtn" style="display:none">取消编辑</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>待办列表 <span style="font-weight:400;font-size:14px;color:#999" id="todoCount"></span></h2>
+      <div class="filter-bar">
+        <div class="form-group"><label>状态</label><select id="todoFilter" onchange="renderTodoList()"><option value="all">全部</option><option value="active">未完成</option><option value="done">已完成</option></select></div>
+        <button class="btn btn-success btn-sm" onclick="exportTodoExcel()">导出Excel</button>
+      </div>
+      <div id="todoList"><div class="empty-state">暂无待办事项</div></div>
+    </div>
+  </div>
+
+  <!-- 日程会议面板 -->
+  <div class="panel" id="panel-meeting">
+    <div class="card">
+      <h2>添加日程/会议</h2>
+      <div class="form-row">
+        <div class="form-group"><label>日期</label><input type="date" id="meetingDate"></div>
+        <div class="form-group"><label>时间</label><input type="time" id="meetingTime"></div>
+        <div class="form-group" style="flex:2"><label>主题</label><input type="text" id="meetingSubject" placeholder="会议主题"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>参与人</label><input type="text" id="meetingAttendees" placeholder="参会人员，逗号分隔"></div>
+        <div class="form-group" style="flex:2"><label>备注</label><input type="text" id="meetingNotes" placeholder="会议备注（可选）"></div>
+      </div>
+      <input type="hidden" id="meetingEditId">
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="saveMeeting()">保存</button>
+        <button class="btn btn-outline" onclick="cancelMeetingEdit()" id="meetingCancelBtn" style="display:none">取消编辑</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>日程列表 <span style="font-weight:400;font-size:14px;color:#999" id="meetingCount"></span></h2>
+      <div class="filter-bar">
+        <div class="form-group"><label>开始日期</label><input type="date" id="meetingFilterStart" onchange="renderMeetingList()"></div>
+        <div class="form-group"><label>结束日期</label><input type="date" id="meetingFilterEnd" onchange="renderMeetingList()"></div>
+        <button class="btn btn-outline btn-sm" onclick="clearMeetingFilter()">清除筛选</button>
+      </div>
+      <div id="meetingList"><div class="empty-state">暂无日程安排</div></div>
+    </div>
+  </div>
+
+  <!-- 周报月报面板 -->
+  <div class="panel" id="panel-report">
+    <div class="card">
+      <h2>生成报告</h2>
+      <div class="form-row">
+        <div class="form-group"><label>报告类型</label><select id="reportType" onchange="onReportTypeChange()"><option value="weekly">周报</option><option value="monthly">月报</option><option value="custom">自定义范围</option></select></div>
+        <div class="form-group"><label>开始日期</label><input type="date" id="reportStart" onchange="generateReport()"></div>
+        <div class="form-group"><label>结束日期</label><input type="date" id="reportEnd" onchange="generateReport()"></div>
+      </div>
+      <div class="form-row" id="nextPlanRow">
+        <div class="form-group" style="flex:3"><label>下周/下月计划（可选）</label><input type="text" id="nextPlan" placeholder="计划内容，用分号分隔多条"></div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="copyReport()">复制报告</button>
+        <button class="btn btn-outline" onclick="exportReportWord()">导出Word</button>
+        <button class="btn btn-outline" onclick="exportReportPDF()">导出PDF</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>报告预览</h2>
+      <div class="report-preview" id="reportPreview">请选择时间范围生成报告</div>
+    </div>
+  </div>
+
+  <!-- 数据管理面板 -->
+  <div class="panel" id="panel-data">
+    <div class="card-grid">
+      <div class="card">
+        <h2>数据备份</h2>
+        <p style="color:#666;margin-bottom:12px;font-size:14px;">将所有数据导出为 JSON 文件，用于备份或迁移。</p>
+        <button class="btn btn-primary" onclick="exportJSON()">导出全部数据 (JSON)</button>
+      </div>
+      <div class="card">
+        <h2>数据恢复</h2>
+        <p style="color:#666;margin-bottom:12px;font-size:14px;">从 JSON 文件恢复数据，将覆盖当前所有数据。</p>
+        <input type="file" id="jsonImportFile" accept=".json" style="margin-bottom:8px;"><br>
+        <button class="btn btn-outline" onclick="importJSON()">导入 JSON 数据</button>
+      </div>
+      <div class="card">
+        <h2>导入 Excel 工作记录</h2>
+        <p style="color:#666;margin-bottom:12px;font-size:14px;">从 Excel 文件导入工作记录。表格需包含列：日期、标题、分类、耗时、描述。</p>
+        <input type="file" id="excelImportFile" accept=".xlsx,.xls" style="margin-bottom:8px;"><br>
+        <button class="btn btn-outline" onclick="importExcel()">导入 Excel</button>
+      </div>
+      <div class="card">
+        <h2>导出工作汇总 PPT</h2>
+        <p style="color:#666;margin-bottom:12px;font-size:14px;">生成包含本周工作总结的 PPT 演示文稿。</p>
+        <button class="btn btn-primary" onclick="exportPPT()">导出 PPT</button>
+      </div>
+      <div class="card">
+        <h2 style="color:#e53935;">危险操作</h2>
+        <p style="color:#666;margin-bottom:12px;font-size:14px;">清空所有本地数据，操作不可撤销。建议先备份。</p>
+        <button class="btn btn-danger" onclick="clearAllData()">清空所有数据</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== 数据层 ====================
+const STORAGE_KEY = 'work_manager_data';
+
+function loadData() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try { return JSON.parse(raw); } catch (e) {}
+  }
+  return { workEntries: [], todos: [], meetings: [] };
+}
+
+function saveData(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+let appData = loadData();
+
+function persist() {
+  saveData(appData);
+}
+
+function genId() {
+  return Date.now().toString(36) + Math.random().toString(36).substr(2, 6);
+}
+
+// ==================== 导航切换 ====================
+document.querySelectorAll('.nav button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'todo') renderTodoList();
+    if (btn.dataset.tab === 'meeting') renderMeetingList();
+    if (btn.dataset.tab === 'report') { setReportDefaults(); generateReport(); }
+    if (btn.dataset.tab === 'work') renderWorkList();
+  });
+});
+
+// ==================== 头部日期 ====================
+function updateHeaderDate() {
+  const now = new Date();
+  document.getElementById('headerDate').textContent =
+    now.getFullYear() + '年' + (now.getMonth()+1) + '月' + now.getDate() + '日 ' +
+    ['日','一','二','三','四','五','六'][now.getDay()];
+}
+updateHeaderDate();
+
+// ==================== Toast ====================
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ==================== 工作录入模块 ====================
+function saveWork() {
+  const editId = document.getElementById('workEditId').value;
+  const entry = {
+    id: editId || genId(),
+    date: document.getElementById('workDate').value,
+    title: document.getElementById('workTitle').value.trim(),
+    category: document.getElementById('workCategory').value,
+    duration: parseFloat(document.getElementById('workDuration').value) || 0,
+    description: document.getElementById('workDesc').value.trim(),
+    createdAt: editId ? (appData.workEntries.find(w => w.id === editId)?.createdAt || new Date().toISOString()) : new Date().toISOString()
+  };
+
+  if (!entry.date || !entry.title) { showToast('请填写日期和标题'); return; }
+
+  if (editId) {
+    const idx = appData.workEntries.findIndex(w => w.id === editId);
+    if (idx >= 0) appData.workEntries[idx] = entry;
+  } else {
+    appData.workEntries.push(entry);
+  }
+  persist();
+  cancelWorkEdit();
+  renderWorkList();
+  showToast(editId ? '已更新' : '已保存');
+}
+
+function editWork(id) {
+  const w = appData.workEntries.find(e => e.id === id);
+  if (!w) return;
+  document.getElementById('workEditId').value = w.id;
+  document.getElementById('workDate').value = w.date;
+  document.getElementById('workTitle').value = w.title;
+  document.getElementById('workCategory').value = w.category;
+  document.getElementById('workDuration').value = w.duration;
+  document.getElementById('workDesc').value = w.description || '';
+  document.getElementById('workCancelBtn').style.display = '';
+}
+
+function deleteWork(id) {
+  if (!confirm('确定删除这条工作记录？')) return;
+  appData.workEntries = appData.workEntries.filter(w => w.id !== id);
+  persist();
+  renderWorkList();
+  showToast('已删除');
+}
+
+function cancelWorkEdit() {
+  document.getElementById('workEditId').value = '';
+  document.getElementById('workDate').value = '';
+  document.getElementById('workTitle').value = '';
+  document.getElementById('workCategory').value = '开发';
+  document.getElementById('workDuration').value = '';
+  document.getElementById('workDesc').value = '';
+  document.getElementById('workCancelBtn').style.display = 'none';
+}
+
+function clearWorkFilter() {
+  document.getElementById('workFilterStart').value = '';
+  document.getElementById('workFilterEnd').value = '';
+  document.getElementById('workFilterCat').value = '';
+  renderWorkList();
+}
+
+function renderWorkList() {
+  const start = document.getElementById('workFilterStart').value;
+  const end = document.getElementById('workFilterEnd').value;
+  const cat = document.getElementById('workFilterCat').value;
+
+  let entries = [...appData.workEntries];
+  if (start) entries = entries.filter(w => w.date >= start);
+  if (end) entries = entries.filter(w => w.date <= end);
+  if (cat) entries = entries.filter(w => w.category === cat);
+  entries.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+
+  document.getElementById('workCount').textContent = '（共 ' + entries.length + ' 条）';
+
+  if (entries.length === 0) {
+    document.getElementById('workList').innerHTML = '<div class="empty-state">暂无工作记录</div>';
+    return;
+  }
+
+  let html = '<table><thead><tr><th>日期</th><th>标题</th><th>分类</th><th>耗时</th><th>描述</th><th>操作</th></tr></thead><tbody>';
+  const catBadge = { '开发': 'badge-dev', '会议': 'badge-meeting', '文档': 'badge-doc', '其他': 'badge-other' };
+  entries.forEach(w => {
+    html += '<tr>';
+    html += '<td>' + w.date + '</td>';
+    html += '<td>' + escapeHtml(w.title) + '</td>';
+    html += '<td><span class="badge ' + (catBadge[w.category] || 'badge-other') + '">' + w.category + '</span></td>';
+    html += '<td>' + (w.duration ? w.duration + 'h' : '-') + '</td>';
+    html += '<td>' + escapeHtml(w.description || '-') + '</td>';
+    html += '<td><button class="btn btn-outline btn-sm" onclick="editWork(\'' + w.id + '\')">编辑</button> <button class="btn btn-danger btn-sm" onclick="deleteWork(\'' + w.id + '\')">删除</button></td>';
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('workList').innerHTML = html;
+}
+
+function getWorkInRange(start, end) {
+  return appData.workEntries.filter(w => w.date >= start && w.date <= end).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// ==================== 待办清单模块 ====================
+function saveTodo() {
+  const editId = document.getElementById('todoEditId').value;
+  const todo = {
+    id: editId || genId(),
+    title: document.getElementById('todoTitle').value.trim(),
+    priority: document.getElementById('todoPriority').value,
+    dueDate: document.getElementById('todoDueDate').value,
+    completed: editId ? (appData.todos.find(t => t.id === editId)?.completed || false) : false,
+    createdAt: editId ? (appData.todos.find(t => t.id === editId)?.createdAt || new Date().toISOString()) : new Date().toISOString()
+  };
+
+  if (!todo.title) { showToast('请填写待办标题'); return; }
+
+  if (editId) {
+    const idx = appData.todos.findIndex(t => t.id === editId);
+    if (idx >= 0) appData.todos[idx] = todo;
+  } else {
+    appData.todos.push(todo);
+  }
+  persist();
+  cancelTodoEdit();
+  renderTodoList();
+  showToast(editId ? '已更新' : '已添加');
+}
+
+function editTodo(id) {
+  const t = appData.todos.find(e => e.id === id);
+  if (!t) return;
+  document.getElementById('todoEditId').value = t.id;
+  document.getElementById('todoTitle').value = t.title;
+  document.getElementById('todoPriority').value = t.priority;
+  document.getElementById('todoDueDate').value = t.dueDate;
+  document.getElementById('todoCancelBtn').style.display = '';
+}
+
+function toggleTodo(id) {
+  const t = appData.todos.find(e => e.id === id);
+  if (t) { t.completed = !t.completed; persist(); renderTodoList(); }
+}
+
+function deleteTodo(id) {
+  if (!confirm('确定删除这条待办？')) return;
+  appData.todos = appData.todos.filter(t => t.id !== id);
+  persist();
+  renderTodoList();
+  showToast('已删除');
+}
+
+function cancelTodoEdit() {
+  document.getElementById('todoEditId').value = '';
+  document.getElementById('todoTitle').value = '';
+  document.getElementById('todoPriority').value = '中';
+  document.getElementById('todoDueDate').value = '';
+  document.getElementById('todoCancelBtn').style.display = 'none';
+}
+
+function renderTodoList() {
+  const filter = document.getElementById('todoFilter').value;
+  let todos = [...appData.todos];
+  if (filter === 'active') todos = todos.filter(t => !t.completed);
+  if (filter === 'done') todos = todos.filter(t => t.completed);
+  todos.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  document.getElementById('todoCount').textContent = '（共 ' + todos.length + ' 条）';
+
+  if (todos.length === 0) {
+    document.getElementById('todoList').innerHTML = '<div class="empty-state">暂无待办事项</div>';
+    return;
+  }
+
+  const priBadge = { '高': 'priority-high', '中': 'priority-mid', '低': 'priority-low' };
+  let html = '<table><thead><tr><th style="width:40px"></th><th>标题</th><th>优先级</th><th>截止日期</th><th>操作</th></tr></thead><tbody>';
+  todos.forEach(t => {
+    html += '<tr>';
+    html += '<td><input type="checkbox" ' + (t.completed ? 'checked' : '') + ' onchange="toggleTodo(\'' + t.id + '\')"></td>';
+    html += '<td class="' + (t.completed ? 'status-done' : '') + '">' + escapeHtml(t.title) + '</td>';
+    html += '<td><span class="badge ' + (priBadge[t.priority] || '') + '">' + t.priority + '</span></td>';
+    html += '<td>' + (t.dueDate || '-') + '</td>';
+    html += '<td><button class="btn btn-outline btn-sm" onclick="editTodo(\'' + t.id + '\')">编辑</button> <button class="btn btn-danger btn-sm" onclick="deleteTodo(\'' + t.id + '\')">删除</button></td>';
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('todoList').innerHTML = html;
+}
+
+function getTodosInRange(start, end) {
+  return appData.todos.filter(t => t.dueDate >= start && t.dueDate <= end).sort((a, b) => a.dueDate.localeCompare(b.date));
+}
+
+function getCompletedTodosInRange(start, end) {
+  return appData.todos.filter(t => t.completed && t.dueDate >= start && t.dueDate <= end);
+}
+
+// ==================== 日程会议模块 ====================
+function saveMeeting() {
+  const editId = document.getElementById('meetingEditId').value;
+  const meeting = {
+    id: editId || genId(),
+    date: document.getElementById('meetingDate').value,
+    time: document.getElementById('meetingTime').value,
+    subject: document.getElementById('meetingSubject').value.trim(),
+    attendees: document.getElementById('meetingAttendees').value.trim(),
+    notes: document.getElementById('meetingNotes').value.trim(),
+    createdAt: editId ? (appData.meetings.find(m => m.id === editId)?.createdAt || new Date().toISOString()) : new Date().toISOString()
+  };
+
+  if (!meeting.date || !meeting.subject) { showToast('请填写日期和主题'); return; }
+
+  if (editId) {
+    const idx = appData.meetings.findIndex(m => m.id === editId);
+    if (idx >= 0) appData.meetings[idx] = meeting;
+  } else {
+    appData.meetings.push(meeting);
+  }
+  persist();
+  cancelMeetingEdit();
+  renderMeetingList();
+  showToast(editId ? '已更新' : '已保存');
+}
+
+function editMeeting(id) {
+  const m = appData.meetings.find(e => e.id === id);
+  if (!m) return;
+  document.getElementById('meetingEditId').value = m.id;
+  document.getElementById('meetingDate').value = m.date;
+  document.getElementById('meetingTime').value = m.time;
+  document.getElementById('meetingSubject').value = m.subject;
+  document.getElementById('meetingAttendees').value = m.attendees || '';
+  document.getElementById('meetingNotes').value = m.notes || '';
+  document.getElementById('meetingCancelBtn').style.display = '';
+}
+
+function deleteMeeting(id) {
+  if (!confirm('确定删除这条日程？')) return;
+  appData.meetings = appData.meetings.filter(m => m.id !== id);
+  persist();
+  renderMeetingList();
+  showToast('已删除');
+}
+
+function cancelMeetingEdit() {
+  document.getElementById('meetingEditId').value = '';
+  document.getElementById('meetingDate').value = '';
+  document.getElementById('meetingTime').value = '';
+  document.getElementById('meetingSubject').value = '';
+  document.getElementById('meetingAttendees').value = '';
+  document.getElementById('meetingNotes').value = '';
+  document.getElementById('meetingCancelBtn').style.display = 'none';
+}
+
+function clearMeetingFilter() {
+  document.getElementById('meetingFilterStart').value = '';
+  document.getElementById('meetingFilterEnd').value = '';
+  renderMeetingList();
+}
+
+function renderMeetingList() {
+  const start = document.getElementById('meetingFilterStart').value;
+  const end = document.getElementById('meetingFilterEnd').value;
+
+  let meetings = [...appData.meetings];
+  if (start) meetings = meetings.filter(m => m.date >= start);
+  if (end) meetings = meetings.filter(m => m.date <= end);
+  meetings.sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
+
+  document.getElementById('meetingCount').textContent = '（共 ' + meetings.length + ' 条）';
+
+  if (meetings.length === 0) {
+    document.getElementById('meetingList').innerHTML = '<div class="empty-state">暂无日程安排</div>';
+    return;
+  }
+
+  let html = '<table><thead><tr><th>日期</th><th>时间</th><th>主题</th><th>参与人</th><th>备注</th><th>操作</th></tr></thead><tbody>';
+  meetings.forEach(m => {
+    html += '<tr>';
+    html += '<td>' + m.date + '</td>';
+    html += '<td>' + (m.time || '-') + '</td>';
+    html += '<td>' + escapeHtml(m.subject) + '</td>';
+    html += '<td>' + escapeHtml(m.attendees || '-') + '</td>';
+    html += '<td>' + escapeHtml(m.notes || '-') + '</td>';
+    html += '<td><button class="btn btn-outline btn-sm" onclick="editMeeting(\'' + m.id + '\')">编辑</button> <button class="btn btn-danger btn-sm" onclick="deleteMeeting(\'' + m.id + '\')">删除</button></td>';
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('meetingList').innerHTML = html;
+}
+
+function getMeetingsInRange(start, end) {
+  return appData.meetings.filter(m => m.date >= start && m.date <= end).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// ==================== 周报月报模块 ====================
+function getWeekRange() {
+  const now = new Date();
+  const dayOfWeek = now.getDay();
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  return { start: formatDate(monday), end: formatDate(sunday) };
+}
+
+function getMonthRange() {
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth(), 1);
+  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  return { start: formatDate(first), end: formatDate(last) };
+}
+
+function formatDate(d) {
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function setReportDefaults() {
+  const type = document.getElementById('reportType').value;
+  let range;
+  if (type === 'weekly') range = getWeekRange();
+  else if (type === 'monthly') range = getMonthRange();
+  else range = { start: document.getElementById('reportStart').value || formatDate(new Date()), end: document.getElementById('reportEnd').value || formatDate(new Date()) };
+  document.getElementById('reportStart').value = range.start;
+  document.getElementById('reportEnd').value = range.end;
+}
+
+function onReportTypeChange() { setReportDefaults(); generateReport(); }
+
+function generateReport() {
+  const start = document.getElementById('reportStart').value;
+  const end = document.getElementById('reportEnd').value;
+  if (!start || !end) { document.getElementById('reportPreview').textContent = '请选择时间范围'; return; }
+
+  const works = getWorkInRange(start, end);
+  const meetings = getMeetingsInRange(start, end);
+  const completedTodos = getCompletedTodosInRange(start, end);
+  const nextPlan = document.getElementById('nextPlan').value.trim();
+
+  const type = document.getElementById('reportType').value;
+  const typeLabel = type === 'weekly' ? '周报' : type === 'monthly' ? '月报' : '工作报告';
+
+  let report = '════════════════════════════════\n';
+  report += '        ' + typeLabel + '\n';
+  report += '════════════════════════════════\n\n';
+  report += '【时间范围】' + start + ' 至 ' + end + '\n\n';
+
+  // 工作内容按分类汇总
+  report += '【工作总结】\n';
+  report += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
+  const categories = ['开发', '会议', '文档', '其他'];
+  const byCat = {};
+  categories.forEach(c => byCat[c] = works.filter(w => w.category === c));
+  let totalDuration = 0;
+  categories.forEach(c => {
+    const items = byCat[c];
+    if (items.length > 0) {
+      const catDuration = items.reduce((s, w) => s + (w.duration || 0), 0);
+      totalDuration += catDuration;
+      const catLabel = { '开发': '开发工作', '会议': '会议参与', '文档': '文档编写', '其他': '其他工作' };
+      report += '\n▎' + catLabel[c] + '（共 ' + items.length + ' 项，耗时 ' + catDuration.toFixed(1) + 'h）：\n';
+      items.forEach((w, i) => {
+        report += '  ' + (i+1) + '. ' + w.title;
+        if (w.duration) report += ' [' + w.duration + 'h]';
+        if (w.description) report += ' — ' + w.description;
+        report += '\n';
+      });
+    }
+  });
+  report += '\n总计投入时间：' + totalDuration.toFixed(1) + ' 小时\n\n';
+
+  // 会议
+  report += '【会议纪要】\n';
+  report += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
+  if (meetings.length === 0) {
+    report += '本周期无会议记录\n\n';
+  } else {
+    meetings.forEach((m, i) => {
+      report += (i+1) + '. ' + m.date + (m.time ? ' ' + m.time : '') + ' — ' + m.subject + '\n';
+      if (m.attendees) report += '   参与人：' + m.attendees + '\n';
+      if (m.notes) report += '   备注：' + m.notes + '\n';
+    });
+    report += '\n';
+  }
+
+  // 待办
+  report += '【待办完成情况】\n';
+  report += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
+  if (completedTodos.length === 0) {
+    report += '本周期无已完成待办\n\n';
+  } else {
+    completedTodos.forEach((t, i) => {
+      report += (i+1) + '. ✓ ' + t.title + '（' + t.priority + '优先';
+      if (t.dueDate) report += '，截止 ' + t.dueDate;
+      report += '）\n';
+    });
+    report += '\n';
+  }
+
+  // 下周/下月计划
+  report += '【下阶段计划】\n';
+  report += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
+  if (nextPlan) {
+    const plans = nextPlan.split(/[;；]/).filter(p => p.trim());
+    plans.forEach((p, i) => { report += (i+1) + '. ' + p.trim() + '\n'; });
+  } else {
+    report += '（未填写计划）\n';
+  }
+  report += '\n════════════════════════════════\n';
+  report += '报告由[个人工作管理系统]自动生成\n';
+  report += '生成时间：' + new Date().toLocaleString('zh-CN') + '\n';
+
+  document.getElementById('reportPreview').textContent = report;
+}
+
+function copyReport() {
+  const text = document.getElementById('reportPreview').textContent;
+  if (!text || text === '请选择时间范围生成报告') { showToast('请先生成报告'); return; }
+  navigator.clipboard.writeText(text).then(() => showToast('已复制到剪贴板')).catch(() => showToast('复制失败，请手动复制'));
+}
+
+// ==================== 导出功能 ====================
+
+// 导出工作列表为 Excel
+function exportWorkExcel() {
+  if (appData.workEntries.length === 0) { showToast('暂无工作记录'); return; }
+  const data = appData.workEntries.map(w => ({
+    '日期': w.date, '标题': w.title, '分类': w.category, '耗时(h)': w.duration, '描述': w.description || ''
+  }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '工作记录');
+  XLSX.writeFile(wb, '工作记录_' + formatDate(new Date()) + '.xlsx');
+  showToast('Excel 已导出');
+}
+
+// 导出待办为 Excel
+function exportTodoExcel() {
+  if (appData.todos.length === 0) { showToast('暂无待办'); return; }
+  const data = appData.todos.map(t => ({
+    '标题': t.title, '优先级': t.priority, '截止日期': t.dueDate, '状态': t.completed ? '已完成' : '未完成'
+  }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '待办清单');
+  XLSX.writeFile(wb, '待办清单_' + formatDate(new Date()) + '.xlsx');
+  showToast('Excel 已导出');
+}
+
+// 导出报告为 Word (使用 HTML → Blob 方式)
+function exportReportWord() {
+  const text = document.getElementById('reportPreview').textContent;
+  if (!text || text === '请选择时间范围生成报告') { showToast('请先生成报告'); return; }
+
+  const htmlContent = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:"Microsoft YaHei",sans-serif;line-height:1.8;padding:40px;white-space:pre-wrap;}</style></head><body>' + escapeHtml(text).replace(/\n/g, '<br>') + '</body></html>';
+
+  const blob = new Blob(['﻿' + htmlContent], { type: 'application/msword' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '工作报告_' + formatDate(new Date()) + '.doc';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Word 已导出');
+}
+
+// 导出报告为 PDF（使用浏览器打印功能，中文显示正常）
+function exportReportPDF() {
+  const text = document.getElementById('reportPreview').textContent;
+  if (!text || text === '请选择时间范围生成报告') { showToast('请先生成报告'); return; }
+  window.print();
+}
+
+// 导出 PPT
+function exportPPT() {
+  const start = document.getElementById('reportStart').value;
+  const end = document.getElementById('reportEnd').value;
+  if (!start || !end) { showToast('请先在周报月报页选择时间范围'); return; }
+
+  const works = getWorkInRange(start, end);
+  const meetings = getMeetingsInRange(start, end);
+  const completedTodos = getCompletedTodosInRange(start, end);
+  let totalDuration = works.reduce((s, w) => s + (w.duration || 0), 0);
+
+  const pptx = new PptxGenJS();
+  pptx.layout = 'LAYOUT_WIDE';
+
+  // 封面
+  const slide1 = pptx.addSlide();
+  slide1.addText('工作报告', { x: 0, y: 1.5, w: '100%', h: 1, fontSize: 36, bold: true, align: 'center', color: '1a73e8' });
+  slide1.addText(start + ' 至 ' + end, { x: 0, y: 2.8, w: '100%', h: 0.6, fontSize: 18, align: 'center', color: '666666' });
+  slide1.addText('生成时间：' + new Date().toLocaleDateString('zh-CN'), { x: 0, y: 3.5, w: '100%', h: 0.5, fontSize: 12, align: 'center', color: '999999' });
+
+  // 工作概览
+  const slide2 = pptx.addSlide();
+  slide2.addText('工作概览', { x: 0.5, y: 0.3, w: 8, h: 0.6, fontSize: 22, bold: true, color: '1a73e8' });
+  const summaryItems = [
+    { text: '工作记录总数：' + works.length + ' 条', options: { fontSize: 16, bullet: true } },
+    { text: '总投入时间：' + totalDuration.toFixed(1) + ' 小时', options: { fontSize: 16, bullet: true } },
+    { text: '会议数量：' + meetings.length + ' 场', options: { fontSize: 16, bullet: true } },
+    { text: '完成待办：' + completedTodos.length + ' 项', options: { fontSize: 16, bullet: true } }
+  ];
+  slide2.addText(summaryItems, { x: 0.8, y: 1.2, w: 8, h: 3 });
+
+  // 工作列表
+  if (works.length > 0) {
+    const slide3 = pptx.addSlide();
+    slide3.addText('工作内容', { x: 0.5, y: 0.3, w: 8, h: 0.6, fontSize: 22, bold: true, color: '1a73e8' });
+    const workRows = works.slice(0, 10).map(w => [w.date, w.title, w.category, (w.duration || 0) + 'h']);
+    slide3.addTable(['日期', '标题', '分类', '耗时'], workRows, { x: 0.5, y: 1.1, w: 9, border: { type: 'solid', pt: 0.5, color: 'cccccc' }, fontSize: 11 });
+  }
+
+  // 会议
+  if (meetings.length > 0) {
+    const slide4 = pptx.addSlide();
+    slide4.addText('会议纪要', { x: 0.5, y: 0.3, w: 8, h: 0.6, fontSize: 22, bold: true, color: '1a73e8' });
+    const items = meetings.map(m => ({ text: m.date + ' — ' + m.subject, options: { fontSize: 14, bullet: true } }));
+    slide4.addText(items, { x: 0.8, y: 1.2, w: 8, h: 4 });
+  }
+
+  pptx.writeFile({ fileName: '工作汇报_' + formatDate(new Date()) + '.pptx' });
+  showToast('PPT 已导出');
+}
+
+// 导出 JSON 备份
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '工作数据备份_' + formatDate(new Date()) + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('JSON 备份已导出');
+}
+
+// ==================== 导入功能 ====================
+
+// 导入 JSON 数据
+function importJSON() {
+  const fileInput = document.getElementById('jsonImportFile');
+  const file = fileInput.files[0];
+  if (!file) { showToast('请选择 JSON 文件'); return; }
+  if (!confirm('导入将覆盖当前所有数据，确定继续？')) return;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (data.workEntries && data.todos && data.meetings) {
+        appData = data;
+        persist();
+        renderWorkList();
+        renderTodoList();
+        renderMeetingList();
+        showToast('数据导入成功');
+      } else {
+        showToast('数据格式不正确');
+      }
+    } catch (err) {
+      showToast('JSON 解析失败');
+    }
+  };
+  reader.readAsText(file);
+  fileInput.value = '';
+}
+
+// 导入 Excel 工作记录
+function importExcel() {
+  const fileInput = document.getElementById('excelImportFile');
+  const file = fileInput.files[0];
+  if (!file) { showToast('请选择 Excel 文件'); return; }
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+      if (rows.length < 2) { showToast('Excel 文件为空'); return; }
+
+      // 解析头部，匹配列名
+      const headers = rows[0].map(h => String(h || '').trim());
+      const dateIdx = headers.findIndex(h => h.includes('日期'));
+      const titleIdx = headers.findIndex(h => h.includes('标题'));
+      const catIdx = headers.findIndex(h => h.includes('分类'));
+      const durIdx = headers.findIndex(h => h.includes('耗时'));
+      const descIdx = headers.findIndex(h => h.includes('描述'));
+
+      if (dateIdx < 0 || titleIdx < 0) { showToast('Excel 需包含"日期"和"标题"列'); return; }
+
+      let imported = 0;
+      for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row || !row[dateIdx] || !row[titleIdx]) continue;
+
+        // 处理日期格式（Excel 可能返回数字）
+        let dateVal = row[dateIdx];
+        if (typeof dateVal === 'number') {
+          const d = XLSX.SSF.parse_date_code(dateVal);
+          dateVal = d.y + '-' + String(d.m).padStart(2,'0') + '-' + String(d.d).padStart(2,'0');
+        } else {
+          dateVal = String(dateVal).trim();
+        }
+
+        const entry = {
+          id: genId(),
+          date: dateVal,
+          title: String(row[titleIdx] || '').trim(),
+          category: catIdx >= 0 ? (String(row[catIdx] || '其他').trim() || '其他') : '其他',
+          duration: durIdx >= 0 ? (parseFloat(row[durIdx]) || 0) : 0,
+          description: descIdx >= 0 ? String(row[descIdx] || '').trim() : '',
+          createdAt: new Date().toISOString()
+        };
+
+        appData.workEntries.push(entry);
+        imported++;
+      }
+
+      persist();
+      renderWorkList();
+      showToast('成功导入 ' + imported + ' 条工作记录');
+    } catch (err) {
+      showToast('Excel 解析失败');
+      console.error(err);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+  fileInput.value = '';
+}
+
+// ==================== 数据管理 ====================
+
+// 清空所有数据
+function clearAllData() {
+  if (!confirm('确定要清空所有数据吗？此操作不可撤销！\n建议先导出 JSON 备份。')) return;
+  if (!confirm('再次确认：清空所有工作记录、待办和日程？')) return;
+  appData = { workEntries: [], todos: [], meetings: [] };
+  persist();
+  renderWorkList();
+  renderTodoList();
+  renderMeetingList();
+  showToast('所有数据已清空');
+}
+
+// ==================== 工具函数 ====================
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ==================== 初始化 ====================
+function init() {
+  const today = formatDate(new Date());
+  document.getElementById('workDate').value = today;
+  document.getElementById('meetingDate').value = today;
+  setReportDefaults();
+  generateReport();
+  renderWorkList();
+}
+init();
+</script>
+</body>
+</html>
